@@ -2,6 +2,7 @@ package spidsaml
 
 import (
 	"bytes"
+	"errors"
 	"text/template"
 )
 
@@ -12,6 +13,7 @@ import (
 type LogoutResponseOut struct {
 	outMessage
 	InResponseTo string
+	Status       LogoutStatus
 }
 
 // LogoutStatus represent the possible result statuses of Single Logout.
@@ -23,15 +25,21 @@ const (
 	PartialLogout LogoutStatus = "partial"
 )
 
-// NewLogoutResponse generates a LogoutRequest addressed to the Identity Provider.
+// NewLogoutResponse generates a LogoutResponse addressed to the Identity Provider.
 // Note that this method does not perform any network call, it just initializes
-// an object.
+// an object. Call Validate() on the LogoutRequest first: it also sets the Identity
+// Provider that sent it.
 func (sp *SP) NewLogoutResponse(logoutreq *LogoutRequestIn, status LogoutStatus) (*LogoutResponseOut, error) {
+	if logoutreq.IDP == nil {
+		return nil, errors.New("the LogoutRequest has not been validated")
+	}
+
 	res := new(LogoutResponseOut)
 	res.SP = sp
 	res.IDP = logoutreq.IDP
 	res.ID = generateMessageID()
 	res.InResponseTo = logoutreq.ID()
+	res.Status = status
 	return res, nil
 }
 
@@ -77,12 +85,14 @@ func (logoutres *LogoutResponseOut) XML(binding SAMLBinding) []byte {
 			</samlp:StatusCode>
 		{{ end }}
 	</samlp:Status>
-</samlp:LogoutRequest>
+</samlp:LogoutResponse>
 `
 
 	t := template.Must(template.New("req").Parse(tmpl))
 	var metadata bytes.Buffer
-	t.Execute(&metadata, data)
+	if err := t.Execute(&metadata, data); err != nil {
+		panic(err)
+	}
 	return metadata.Bytes()
 }
 
