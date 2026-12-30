@@ -299,6 +299,14 @@ func spidSLO(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		// Validate the request. This also sets the Identity Provider that sent it.
+		err = logoutreq.Validate(r)
+		if err != nil {
+			fmt.Printf("Bad LogoutRequest received: %s\n", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+
 		// Now we should retrieve the local session corresponding to the SPID
 		// session logoutreq.SessionIndex(). However, since we are implementing a HTTP-POST
 		// binding, this HTTP request comes from the user agent so the current user
